@@ -27,3 +27,35 @@ button {
     margin-bottom: 2px;
     margin-top: 2px;
 }
+
+#spark-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+#message-el.blackjack-glow {
+    color: #ffe27a;
+    text-shadow: 0 0 8px rgba(255, 215, 0, 0.9), 0 0 18px rgba(218, 165, 32, 0.7);
+    animation: blackjackGlow 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes blackjackGlow {
+    from {
+        transform: scale(1);
+        text-shadow: 0 0 8px rgba(255, 215, 0, 0.8), 0 0 16px rgba(218, 165, 32, 0.55);
+    }
+    to {
+        transform: scale(1.06);
+        text-shadow: 0 0 12px rgba(255, 246, 194, 1), 0 0 26px rgba(255, 196, 0, 0.9);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #message-el.blackjack-glow {
+        animation: none;
+    }
+}
