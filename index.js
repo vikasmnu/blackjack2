@@ -18,7 +18,10 @@ let sparkCtx = sparkCanvas ? sparkCanvas.getContext("2d") : null
 let sparks = []
 let sparkAnimationId = null
 let sparkTimeouts = []
+let sparkRepeatTimer = null
+let sparkActive = false
 let lastSparkTime = 0
+const MAX_SPARKS = 260
 const SPARK_COLORS = ["#fff8d6", "#ffd700", "#ffc107", "#daa520", "#ff9f1c", "#ffffff"]
 
 playerEl.textContent = player.name + ": $" + player.chips
@@ -92,6 +95,9 @@ function resizeSparkCanvas() {
 }
 
 function spawnSparkBurst(originX, originY, count) {
+    if (sparks.length + count > MAX_SPARKS) {
+        sparks.splice(0, sparks.length + count - MAX_SPARKS)
+    }
     for (let i = 0; i < count; i++) {
         let angle = Math.random() * Math.PI * 2
         let speed = 110 + Math.random() * 290
@@ -177,13 +183,48 @@ function updateAndDrawSparks(timestamp) {
     sparkCtx.globalAlpha = 1
     sparkCtx.globalCompositeOperation = "source-over"
 
-    if (sparks.length > 0 || sparkTimeouts.length > 0) {
+    if (sparks.length > 0 || sparkTimeouts.length > 0 || sparkActive) {
         sparkAnimationId = requestAnimationFrame(updateAndDrawSparks)
     } else {
         sparkAnimationId = null
         lastSparkTime = 0
         sparkCtx.clearRect(0, 0, width, height)
     }
+}
+
+function getSparkOrigin() {
+    let rect = messageEl.getBoundingClientRect()
+    let centerX = rect.width ? rect.left + rect.width / 2 : window.innerWidth / 2
+    let centerY = rect.height ? rect.top + rect.height / 2 : window.innerHeight * 0.35
+    let sideOffset = Math.min(120, window.innerWidth * 0.28)
+    return {
+        centerX: centerX,
+        centerY: centerY,
+        leftX: Math.max(24, centerX - sideOffset),
+        rightX: Math.min(window.innerWidth - 24, centerX + sideOffset)
+    }
+}
+
+function scheduleNextSparkBurst() {
+    if (!sparkActive) {
+        return
+    }
+    sparkRepeatTimer = setTimeout(function() {
+        sparkRepeatTimer = null
+        if (!sparkActive) {
+            return
+        }
+        if (!document.hidden) {
+            let origin = getSparkOrigin()
+            let spreadX = Math.min(150, window.innerWidth * 0.32)
+            let burstX = origin.centerX + (Math.random() * 2 - 1) * spreadX
+            let clampedX = Math.max(24, Math.min(window.innerWidth - 24, burstX))
+            let burstY = origin.centerY + (Math.random() * 2 - 1) * 35
+            spawnSparkBurst(clampedX, burstY, 45)
+            startSparkLoop()
+        }
+        scheduleNextSparkBurst()
+    }, 500 + Math.random() * 200)
 }
 
 function triggerSparks() {
@@ -196,30 +237,33 @@ function triggerSparks() {
 
     stopSparks()
     resizeSparkCanvas()
+    sparkActive = true
 
-    let rect = messageEl.getBoundingClientRect()
-    let centerX = rect.width ? rect.left + rect.width / 2 : window.innerWidth / 2
-    let centerY = rect.height ? rect.top + rect.height / 2 : window.innerHeight * 0.35
-
-    spawnSparkBurst(centerX, centerY, 70)
-
-    let sideOffset = Math.min(110, window.innerWidth * 0.25)
-    let leftX = Math.max(24, centerX - sideOffset)
-    let rightX = Math.min(window.innerWidth - 24, centerX + sideOffset)
+    let origin = getSparkOrigin()
+    spawnSparkBurst(origin.centerX, origin.centerY, 65)
 
     let leftTimer = setTimeout(function() {
         sparkTimeouts = sparkTimeouts.filter(function(id) { return id !== leftTimer })
-        spawnSparkBurst(leftX, centerY - 15, 45)
+        if (!sparkActive) {
+            return
+        }
+        let current = getSparkOrigin()
+        spawnSparkBurst(current.leftX, current.centerY - 15, 40)
         startSparkLoop()
     }, 180)
 
     let rightTimer = setTimeout(function() {
         sparkTimeouts = sparkTimeouts.filter(function(id) { return id !== rightTimer })
-        spawnSparkBurst(rightX, centerY - 15, 45)
+        if (!sparkActive) {
+            return
+        }
+        let current = getSparkOrigin()
+        spawnSparkBurst(current.rightX, current.centerY - 15, 40)
         startSparkLoop()
     }, 360)
 
     sparkTimeouts.push(leftTimer, rightTimer)
+    scheduleNextSparkBurst()
     startSparkLoop()
 }
 
@@ -231,6 +275,11 @@ function startSparkLoop() {
 }
 
 function stopSparks() {
+    sparkActive = false
+    if (sparkRepeatTimer !== null) {
+        clearTimeout(sparkRepeatTimer)
+        sparkRepeatTimer = null
+    }
     for (let i = 0; i < sparkTimeouts.length; i++) {
         clearTimeout(sparkTimeouts[i])
     }
